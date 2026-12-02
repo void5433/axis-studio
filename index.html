@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AXIS Studio — Browser 3D Engine & Level Editor</title>
+    <link rel="icon" type="image/png" href="./favicon.png?v=2">
+    <style>
+        :root {
+            --bg-void: #050609; --bg-card: rgba(13, 16, 24, 0.82); --bg-elevated: rgba(24, 29, 42, 0.9);
+            --border-subtle: rgba(255, 255, 255, 0.09); --border-shine: rgba(255, 255, 255, 0.18);
+            --border-ember: rgba(255, 107, 43, 0.5); --text-main: #f8fafc; --text-muted: #94a3b8;
+            --accent: #ff6b2b; --gold: #fbbf24; --mint: #10b981; --cyan: #38bdf8;
+            --font-ui: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+            --font-code: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body { background: var(--bg-void); color: var(--text-main); font-family: var(--font-ui); line-height: 1.6; overflow-x: hidden; }
+        svg.ico { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        #bg-3d-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        .vignette-overlay { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at 50% 45%, transparent 20%, rgba(5, 6, 9, 0.84) 100%); }
+        .page-layer { position: relative; z-index: 2; }
+        .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+        header { position: sticky; top: 0; z-index: 20; background: rgba(5, 6, 9, 0.78); backdrop-filter: blur(18px); border-bottom: 1px solid var(--border-subtle); }
+        .nav-inner { height: 64px; display: flex; justify-content: space-between; align-items: center; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.08em; }
+        .brand-badge { background: linear-gradient(135deg, #ff7a40, #d9480f); color: #fff; font-family: var(--font-code); padding: 3px 8px; border-radius: 6px; font-size: 0.85rem; }
+        .nav-actions { display: flex; align-items: center; gap: 10px; }
+        .btn-lang { background: var(--bg-elevated); color: var(--text-muted); border: 1px solid var(--border-subtle); padding: 6px 12px; border-radius: 7px; font-family: var(--font-code); font-size: 0.78rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+        .btn-lang:hover { color: var(--text-main); border-color: var(--border-shine); }
+        .btn-primary { background: linear-gradient(180deg, #ff7a40 0%, #e85517 100%); color: #fff; text-decoration: none; font-weight: 700; font-size: 0.92rem; padding: 10px 20px; border-radius: 9px; border: 1px solid #ff9c70; box-shadow: 0 6px 26px rgba(255, 107, 43, 0.4); display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary:hover { transform: translateY(-2px); }
+        .hero { padding: 92px 0 64px; text-align: center; }
+        .pill { display: inline-flex; align-items: center; background: rgba(13, 16, 24, 0.85); border: 1px solid var(--border-ember); color: var(--accent); font-family: var(--font-code); font-size: 0.75rem; font-weight: 700; padding: 6px 15px; border-radius: 99px; margin-bottom: 22px; }
+        h1 { font-size: clamp(2.3rem, 5.2vw, 3.8rem); font-weight: 800; line-height: 1.1; max-width: 850px; margin: 0 auto 20px; }
+        .grad-text { background: linear-gradient(90deg, #ff7a40, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero-sub { color: #cbd5e1; font-size: 1.08rem; max-width: 640px; margin: 0 auto 30px; }
+        .atm-switcher { display: inline-flex; align-items: center; gap: 4px; padding: 5px; background: rgba(13, 16, 24, 0.85); border: 1px solid var(--border-subtle); border-radius: 12px; margin-bottom: 28px; }
+        .atm-btn { background: transparent; border: 1px solid transparent; color: var(--text-muted); padding: 6px 13px; border-radius: 8px; font-family: var(--font-code); font-size: 0.76rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .atm-btn.active { background: var(--bg-elevated); border-color: var(--border-ember); color: #fff; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+        .hero-btns { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+        .btn-ghost { background: rgba(13, 16, 24, 0.85); color: var(--text-main); text-decoration: none; border: 1px solid var(--border-subtle); padding: 12px 22px; border-radius: 9px; font-weight: 600; font-size: 0.95rem; }
+        .section { padding: 54px 0; }
+        .sec-title { font-size: 1.6rem; font-weight: 800; margin-bottom: 8px; }
+        .sec-sub { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 28px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+        .card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 22px; }
+        .card-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--bg-elevated); display: flex; align-items: center; justify-content: center; margin-bottom: 14px; border: 1px solid var(--border-subtle); }
+        .card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+        .card p { color: var(--text-muted); font-size: 0.88rem; }
+        .bridge-panel { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 26px; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; align-items: center; }
+        @media (max-width: 820px) { .bridge-panel { grid-template-columns: 1fr; } }
+        .code-preview { background: #07090e; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px; font-family: var(--font-code); font-size: 0.76rem; color: #cbd5e1; line-height: 1.5; overflow-x: auto; }
+        .c-k { color: var(--cyan); } .c-s { color: var(--mint); } .c-n { color: var(--gold); }
+        footer { border-top: 1px solid var(--border-subtle); padding: 28px 0; margin-top: 48px; color: var(--text-muted); font-size: 0.82rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    </style>
+    <script type="importmap">{ "imports": { "three": "./libs/three.module.js" } }</script>
+</head>
+<body>
+    <canvas id="bg-3d-canvas"></canvas>
+    <div class="vignette-overlay"></div>
+    <div class="page-layer">
+        <header>
+            <div class="container nav-inner">
+                <div class="brand"><span class="brand-badge">A//</span><span>AXIS STUDIO</span></div>
+                <div class="nav-actions">
+                    <a href="https://boosty.to" target="_blank" rel="noopener" class="btn-lang" style="color:var(--gold); border-color:rgba(251,191,36,0.45);">Boosty</a>
+                    <button class="btn-lang" id="btn-lang">RU</button>
+                    <a href="./studio.html" class="btn-primary" data-i18n="nav_launch">Запустить 3D Студию →</a>
+                </div>
+            </div>
+        </header>
+        <main class="container">
+            <section class="hero">
+                <div class="pill">AXIS ENGINE v2.0 // WEBGL 3D LEVEL EDITOR</div>
+                <h1 data-i18n="hero_title">Собирай 3D-уровни в браузере и экспортируй в <span class="grad-text">Godot, Unity и UE5</span></h1>
+                <p class="hero-sub" data-i18n="hero_sub">Лёгкий автономный 3D-движок и редактор сцен без установки гигабайтных пакетов. Подвигай мышью, переключи атмосферу фона ниже и открой студию в один клик.</p>
+                <div>
+                    <div class="atm-switcher">
+                        <button class="atm-btn active" data-atm="obsidian"><span class="dot" style="background:#ff6b2b;"></span><span data-i18n="atm_obsidian">Обсидиан</span></button>
+                        <button class="atm-btn" data-atm="cosmos"><span class="dot" style="background:#38bdf8;"></span><span data-i18n="atm_cosmos">Космос</span></button>
+                        <button class="atm-btn" data-atm="wasteland"><span class="dot" style="background:#f59e0b;"></span><span data-i18n="atm_wasteland">Пустошь</span></button>
+                        <button class="atm-btn" data-atm="bunker"><span class="dot" style="background:#10b981;"></span><span data-i18n="atm_bunker">Бункер</span></button>
+                    </div>
+                </div>
+                <div class="hero-btns">
+                    <a href="./studio.html" class="btn-primary" style="padding: 13px 28px; font-size: 1rem;" data-i18n="hero_cta">Открыть редактор сцены →</a>
+                    <a href="#features" class="btn-ghost" data-i18n="hero_more">Обзор инструментов</a>
+                </div>
+            </section>
+            <section id="features" class="section">
+                <h2 class="sec-title" data-i18n="feat_title">Инструменты студии</h2>
+                <p class="sec-sub" data-i18n="feat_sub">Всё для быстрого левел-дизайна, прототипирования и визуализации в браузере.</p>
+                <div class="grid-3">
+                    <div class="card">
+                        <div class="card-icon" style="color:var(--accent);"><svg class="ico" viewBox="0 0 24 24"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></div>
+                        <h3 data-i18n="f1_t">Кисть рассеивания и Умный массив</h3>
+                        <p data-i18n="f1_d">Засеивай горы деревьями и камнями одним мазком кисти (Scatter Brush) или выстраивай арены из колонн по кругу в 1 клик (Ring Array).</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon" style="color:var(--mint);"><svg class="ico" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></div>
+                        <h3 data-i18n="f2_t">Генератор ландшафта и Архитектура</h3>
+                        <p data-i18n="f2_d">Процедурный рельеф (Terrain) с настройкой высоты гор в реальном времени плюс готовые префабы арок, лестниц и колонн.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon" style="color:var(--cyan);"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+                        <h3 data-i18n="f3_t">Онлайн-библиотека и .GLB Импорт</h3>
+                        <p data-i18n="f3_d">Подкачивай 3D-модели прямо из сети (Khronos CDN / Sketchfab API) или с диска, а мульти-модели разделяй на части в 1 клик.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon" style="color:var(--gold);"><svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+                        <h3 data-i18n="f4_t">Режим Игрока (FPS Walk Mode)</h3>
+                        <p data-i18n="f4_d">Нажми PLAY и пройди свой уровень от первого лица на WASD + Пробел с гравитацией и проверкой ступеней.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon" style="color:var(--accent);"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg></div>
+                        <h3 data-i18n="f5_t">PBR-материалы, Неон и Точечный свет</h3>
+                        <p data-i18n="f5_d">Мгновенные пресеты поверхностей (Неон, Стекло, Полированный металл, Сетка-прототип) и динамические PointLight.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon" style="color:var(--cyan);"><svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
+                        <h3 data-i18n="f6_t">Wireframe и Чистый фото-рендер PNG</h3>
+                        <p data-i18n="f6_d">Проверяй полигональную сетку моделей и снимай чистые скриншоты сцены без интерфейса в 1 клик.</p>
+                    </div>
+                </div>
+            </section>
+            <section class="section">
+                <div class="bridge-panel">
+                    <div>
+                        <h2 class="sec-title" data-i18n="exp_title">Прямой экспорт в игровые движки</h2>
+                        <p class="sec-sub" style="margin-bottom:16px;" data-i18n="exp_sub">Уровень, собранный в браузере, сразу готов к переносу в продакшн. Выгрузи сцену в один клик:</p>
+                        <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:0.9rem; color:#cbd5e1;">
+                            <li><strong style="color:var(--cyan);">Godot 4.7 (.tscn)</strong> — нативный файл сцены с MeshInstance3D и OmniLight3D</li>
+                            <li><strong style="color:var(--mint);">Unity 6 (.cs)</strong> — C#-скрипт автоматической сборки уровня</li>
+                            <li><strong style="color:var(--gold);">Unreal Engine 5.8 (.csv)</strong> — DataTable с координатами в см (×100)</li>
+                        </ul>
+                    </div>
+                    <pre class="code-preview"><span class="c-k">[gd_scene format=3]</span>
+
+<span class="c-k">[node name="AxisLevel" type="Node3D"]</span>
+
+<span class="c-k">[node name="Pillar_Ring_1" type="MeshInstance3D" parent="."]</span>
+position = <span class="c-s">Vector3(3.5, 0.0, 0.0)</span>
+rotation = <span class="c-s">Vector3(0.0, -1.57, 0.0)</span>
+
+<span class="c-k">[node name="Neon_Beacon" type="OmniLight3D" parent="."]</span>
+light_color = <span class="c-n">Color(1.0, 0.42, 0.17, 1)</span>
+light_energy = <span class="c-n">8.00</span></pre>
+                </div>
+            </section>
+            <footer>
+                <span>AXIS STUDIO v2.0 // Zero-Bloat Browser 3D Engine • <a href="https://boosty.to" target="_blank" rel="noopener" style="color:var(--gold); text-decoration:none; font-family:var(--font-code);" data-i18n="footer_donate">Отправить донат →</a></span>
+                <span style="font-family:var(--font-code);">Three.js Core • Offline-First • Export Ready</span>
+            </footer>
+        </main>
+    </div>
+    <script type="module">
+        import * as THREE from 'three';
+        const canvas = document.getElementById('bg-3d-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050609);
+        scene.fog = new THREE.FogExp2(0x050609, 0.045);
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 3.2, 8.5);
+        camera.lookAt(0, 0.8, 0);
+        const grid = new THREE.GridHelper(36, 36, 0xff6b2b, 0x151a26);
+        grid.position.y = -1.2;
+        scene.add(grid);
+        const heroGroup = new THREE.Group();
+        scene.add(heroGroup);
+        const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshStandardMaterial({ color: 0x1e2536, metalness: 0.85, roughness: 0.18 }));
+        coreMesh.position.y = 1.0;
+        heroGroup.add(coreMesh);
+        const wireMesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.18, 0), new THREE.MeshBasicMaterial({ color: 0xff6b2b, wireframe: true, transparent: true, opacity: 0.45 }));
+        wireMesh.position.y = 1.0;
+        heroGroup.add(wireMesh);
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.035, 16, 64), new THREE.MeshBasicMaterial({ color: 0xff6b2b }));
+        ring1.position.y = 1.0; ring1.rotation.x = Math.PI / 2.4;
+        heroGroup.add(ring1);
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.025, 16, 64), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        ring2.position.y = 1.0; ring2.rotation.x = -Math.PI / 3;
+        heroGroup.add(ring2);
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0x171c28, metalness: 0.6, roughness: 0.35 });
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.45), pillarMat);
+            p.position.set(Math.cos(angle) * 4.8, -0.1, Math.sin(angle) * 4.8);
+            p.rotation.y = -angle;
+            heroGroup.add(p);
+        }
+        scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.9));
+        const cursorLight = new THREE.PointLight(0xff6b2b, 14, 18); cursorLight.position.set(2, 3, 4); scene.add(cursorLight);
+        const rimLight = new THREE.PointLight(0x38bdf8, 8, 18); rimLight.position.set(-4, 2, -3); scene.add(rimLight);
+        let targetMouseX = 0;
+        window.addEventListener('pointermove', (e) => {
+            targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            const targetMouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+            cursorLight.position.x = targetMouseX * 5.5;
+            cursorLight.position.y = 1.5 + targetMouseY * 3.0;
+        });
+        const ATM = {
+            obsidian: { bg: 0x050609, main: 0xff6b2b, sub: 0x38bdf8 },
+            cosmos: { bg: 0x040814, main: 0x38bdf8, sub: 0x818cf8 },
+            wasteland: { bg: 0x140a05, main: 0xf59e0b, sub: 0xef4444 },
+            bunker: { bg: 0x06120b, main: 0x10b981, sub: 0xfbbf24 }
+        };
+        document.querySelectorAll('.atm-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.atm-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const cfg = ATM[btn.dataset.atm] || ATM.obsidian;
+                scene.background.setHex(cfg.bg); scene.fog.color.setHex(cfg.bg);
+                cursorLight.color.setHex(cfg.main); wireMesh.material.color.setHex(cfg.main); ring1.material.color.setHex(cfg.main);
+                rimLight.color.setHex(cfg.sub); ring2.material.color.setHex(cfg.sub);
+            });
+        });
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+            coreMesh.rotation.y = t * 0.45;
+            coreMesh.position.y = 1.0 + Math.sin(t * 1.8) * 0.14;
+            wireMesh.rotation.copy(coreMesh.rotation); wireMesh.position.copy(coreMesh.position);
+            ring1.rotation.z = t * 0.35; ring2.rotation.z = -t * 0.28;
+            heroGroup.rotation.y += (targetMouseX * 0.35 - heroGroup.rotation.y) * 0.04;
+            renderer.render(scene, camera);
+        }
+        animate();
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        const DICT = {
+            ru: { nav_launch: 'Запустить 3D Студию →', footer_donate: 'Отправить донат →', hero_title: 'Собирай 3D-уровни в браузере и экспортируй в <span class="grad-text">Godot, Unity и UE5</span>', hero_sub: 'Лёгкий автономный 3D-движок и редактор сцен без установки гигабайтных пакетов. Подвигай мышью, переключи атмосферу фона ниже и открой студию в один клик.', atm_obsidian: 'Обсидиан', atm_cosmos: 'Космос', atm_wasteland: 'Пустошь', atm_bunker: 'Бункер', hero_cta: 'Открыть редактор сцены →', hero_more: 'Обзор инструментов', feat_title: 'Инструменты студии', feat_sub: 'Всё для быстрого левел-дизайна, прототипирования и визуализации в браузере.', f1_t: 'Кисть рассеивания и Умный массив', f1_d: 'Засеивай горы деревьями и камнями одним мазком кисти (Scatter Brush) или выстраивай арены из колонн по кругу в 1 клик (Ring Array).', f2_t: 'Генератор ландшафта и Архитектура', f2_d: 'Процедурный рельеф (Terrain) с настройкой высоты гор в реальном времени плюс готовые префабы арок, лестниц и колонн.', f3_t: 'Онлайн-библиотека и .GLB Импорт', f3_d: 'Подкачивай 3D-модели прямо из сети (Khronos CDN / Sketchfab API) или с диска, а мульти-модели разделяй на части в 1 клик.', f4_t: 'Режим Игрока (FPS Walk Mode)', f4_d: 'Нажми PLAY и пройди свой уровень от первого лица на WASD + Пробел с гравитацией и проверкой ступеней.', f5_t: 'PBR-материалы, Неон и Точечный свет', f5_d: 'Мгновенные пресеты поверхностей (Неон, Стекло, Полированный металл, Сетка-прототип) и динамические PointLight.', f6_t: 'Wireframe и Чистый фото-рендер PNG', f6_d: 'Проверяй полигональную сетку моделей и снимай чистые скриншоты сцены без интерфейса в 1 клик.', exp_title: 'Прямой экспорт в игровые движки', exp_sub: 'Уровень, собранный в браузере, сразу готов к переносу в продакшн. Выгрузи сцену в один клик:' },
+            en: { nav_launch: 'Launch 3D Studio →', footer_donate: 'Send a Tip →', hero_title: 'Build 3D Levels in Browser & Export to <span class="grad-text">Godot, Unity & UE5</span>', hero_sub: 'Lightweight standalone 3D engine & scene editor with zero heavy installs. Move your mouse, switch live 3D atmospheres below, and launch the studio in one click.', atm_obsidian: 'Obsidian', atm_cosmos: 'Cosmos', atm_wasteland: 'Wasteland', atm_bunker: 'Bunker', hero_cta: 'Open Scene Editor →', hero_more: 'Explore Tools', feat_title: 'Studio Toolset', feat_sub: 'Everything you need for rapid level blockout, prototyping, and visualization.', f1_t: 'Scatter Brush & Ring Array', f1_d: 'Paint forests and rocks across terrain in one stroke or arrange circular boss arenas in a single click.', f2_t: 'Terrain Generator & Architecture', f2_d: 'Procedural hilly terrain with live height controls plus ready-to-use arches, stairs, and pillars.', f3_t: 'Online Asset Browser & .GLB Import', f3_d: 'Fetch 3D models directly from cloud or disk and split multi-mesh GLB packs into individual entities.', f4_t: 'First-Person Walk Mode', f4_d: 'Hit PLAY and walk or jump across your level using WASD + Space with gravity and step collision.', f5_t: 'PBR Presets, Neon & PointLights', f5_d: 'Instant material presets (Neon, Glass, Polished Metal, Prototype Grid) and dynamic PointLights.', f6_t: 'Wireframe & Clean PNG Photo Render', f6_d: 'Inspect mesh topology and export clean UI-free PNG renders of your scene in one click.', exp_title: 'Direct Game Engine Bridge', exp_sub: 'Your browser blockout goes straight into production. Export native scene files in one click:' }
+        };
+        let lang = localStorage.getItem('axis_studio_lang_v1') || 'ru';
+        function applyLang() {
+            document.querySelectorAll('[data-i18n]').forEach((el) => {
+                const key = el.dataset.i18n;
+                if (DICT[lang]?.[key]) el.innerHTML = DICT[lang][key];
+            });
+            document.getElementById('btn-lang').textContent = lang.toUpperCase();
+        }
+        applyLang();
+        document.getElementById('btn-lang').addEventListener('click', () => {
+            lang = lang === 'ru' ? 'en' : 'ru';
+            localStorage.setItem('axis_studio_lang_v1', lang);
+            applyLang();
+        });
+    </script>
+</body>
+</html>
